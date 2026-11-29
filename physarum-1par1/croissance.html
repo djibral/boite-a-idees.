@@ -1,0 +1,292 @@
+<title>Le Blob grandit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: boîte de Petri (canvas, modèle d'agents de Jones) à gauche, jauge de taille + carte des sources à droite. */
+:root{
+  --bg:#F3EEE2; --paper:#FBF8F1; --ink:#1B1A16; --muted:#6B6555; --line:#D9D0BC;
+  --agar:#E9DFC6; --slime:#E3AE12; --slime-hi:#F7D24A; --gold:#B08A34; --navy:#1E2B4A;
+  --dead:#9A9282; --good:#2F7A4B;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#15140F; --paper:#1D1B15; --ink:#EEE8D8; --muted:#A39B86; --line:#3A362A;
+  --agar:#201D15; --slime:#F0BC1E; --slime-hi:#FFE27A; --gold:#D4B05A; --navy:#9FB2DC; --dead:#6F6858; --good:#6CC28E;
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#15140F; --paper:#1D1B15; --ink:#EEE8D8; --muted:#A39B86; --line:#3A362A;
+  --agar:#201D15; --slime:#F0BC1E; --slime-hi:#FFE27A; --gold:#D4B05A; --navy:#9FB2DC; --dead:#6F6858; --good:#6CC28E;
+  color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:28px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+header{display:flex;flex-direction:column;gap:6px;max-width:72ch}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+h1 em{font-style:normal;color:var(--slime)}
+header p{margin:0;color:var(--muted)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:900px){.lab{grid-template-columns:1fr}}
+.dish{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.dish-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.stage{font-family:var(--display);font-weight:700;font-size:20px}
+.hint{font-size:13px;color:var(--muted)}
+.cv-wrap{position:relative;width:100%;aspect-ratio:8 / 5;max-width:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;cursor:crosshair}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:500 14px var(--body);color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--bg)}
+button:hover{border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+label.inline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+input[type=range]{accent-color:var(--slime);width:110px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+aside{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.size{font:500 32px var(--mono);font-variant-numeric:tabular-nums;line-height:1.1}
+.size small{font-size:14px;color:var(--muted)}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--agar);margin:12px 0 22px;overflow:visible}
+.bar .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--slime);border-radius:6px}
+.bar .tick{position:absolute;top:-3px;width:2px;height:18px;background:var(--ink);opacity:.5}
+.bar .tick span{position:absolute;top:19px;left:50%;transform:translateX(-50%);font:500 10px var(--mono);color:var(--muted);white-space:nowrap}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv .v{font:500 22px var(--mono);font-variant-numeric:tabular-nums}
+.kv .k{font-size:12px;color:var(--muted)}
+ul.foods{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.foods li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.letter{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--mono);border:1.5px solid var(--line);color:var(--muted)}
+li.fed .letter{background:var(--slime);border-color:var(--slime);color:#1B1A16}
+li.dead .letter{background:transparent;border-color:var(--dead);color:var(--dead);text-decoration:line-through}
+.fname{min-width:0}
+.fname b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fname span{color:var(--muted);font-size:12px}
+.earn{font:500 12px var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+li.fed .earn{color:var(--good)}
+.rule{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.rule{grid-template-columns:1fr}}
+.rule div{border-top:2px solid var(--slime);padding-top:10px;min-width:0}
+.rule h3{font-family:var(--display);font-size:17px;margin:0 0 4px}
+.rule p{margin:0;font-size:13.5px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Système Blob 1par1 · modèle de croissance</div>
+    <h1>Le blob <em>grandit</em> de source en source</h1>
+    <p>Il part de A, à 0 €. Chaque source de nourriture trouvée (B, C, D…) le fait grandir. Plus il est grand, plus il lance de bras en même temps, et plus il a de chances de trouver la suite. Les sources vides sont abandonnées. À 300 000 €, il atteint sa taille adulte.</p>
+  </header>
+
+  <section class="lab">
+    <div class="dish">
+      <div class="dish-top">
+        <div class="stage" id="stage">Spore</div>
+        <div class="hint">Cliquez pour poser une nouvelle idée de source</div>
+      </div>
+      <div class="cv-wrap"><canvas id="cv" aria-label="Simulation de croissance du blob"></canvas></div>
+      <div class="controls">
+        <button class="primary" id="btnReplay">Rejouer</button>
+        <button id="btnPause">Pause</button>
+        <label class="inline" for="speed">Vitesse <input type="range" id="speed" min="1" max="6" step="1" value="2"></label>
+      </div>
+      <p class="note">Les valeurs des sources sont des exemples pour montrer le mécanisme, pas des prévisions de chiffre d'affaires.</p>
+    </div>
+
+    <aside>
+      <div class="card">
+        <h2>Taille du blob</h2>
+        <div class="size"><span id="mass">0 €</span> <small>/ 300 000 €</small></div>
+        <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+        <div class="kv">
+          <div><div class="v" id="arms">0</div><div class="k">sources qui nourrissent</div></div>
+          <div><div class="v" id="agents">0</div><div class="k">bras qui explorent / permis</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Sources de nourriture</h2>
+        <ul class="foods" id="foods"></ul>
+      </div>
+    </aside>
+  </section>
+
+  <section class="rule">
+    <div><h3>Trouver</h3><p>Chaque bras teste une source avec son propre lien de suivi. Une source n'est « trouvée » que quand elle a produit un vrai signal : une vente, un panier.</p></div>
+    <div><h3>Grandir</h3><p>La nourriture trouvée paie de nouveaux bras : 3 bras au stade spore, 4 après la 1re vente, 6 à 100 ventes, 8 à 1 000 € de marge par mois.</p></div>
+    <div><h3>Abandonner</h3><p>Une source vide (promo permanente, pub sans budget) ne renforce aucun tube : le bras se rétracte et l'énergie part vers les autres.</p></div>
+  </section>
+</div>
+
+<script>
+(() => {
+const W = 800, H = 500, ADULT = 300000;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const SOURCES = [
+  {k:'B', name:'Sweats brodés + shorts Famille', x:.30, y:.30, v:1.0},
+  {k:'C', name:'Cercle proche (WhatsApp, clubs)', x:.20, y:.76, v:.5},
+  {k:'D', name:'Pinterest cadeaux', x:.44, y:.64, v:.8},
+  {k:'E', name:'T-shirts ~35 €', x:.55, y:.20, v:1.0},
+  {k:'F', name:'Casquettes, accessoires', x:.68, y:.80, v:.6},
+  {k:'G', name:'Programme numérique « Un pas à la fois »', x:.88, y:.42, v:2.6},
+  {k:'H', name:'Partenariats salles et clubs', x:.86, y:.86, v:1.6},
+  {k:'I', name:'Clients fidèles (e-mails)', x:.63, y:.50, v:1.3, unlock:7000},
+  {k:'✕', name:'Promo -20 % permanente', x:.40, y:.07, v:0},
+  {k:'✕', name:'Pub payante sans budget', x:.93, y:.10, v:0},
+];
+const QUOTA = [[0,3],[1,4],[7000,6],[30000,8],[120000,10]];
+const STAGES = [[0,'Spore'],[1,'Jeune plasmode'],[7000,'Plasmode'],[30000,'Grand plasmode'],[120000,'Réseau'],[ADULT,'Adulte']];
+
+let foods, tips, mass, paused=false, speed=2, ideas=0, col={}, t=0, home;
+
+function readColors(){
+  const s = getComputedStyle(document.documentElement);
+  for(const k of ['agar','slime','slime-hi','ink','muted','dead','good','paper']) col[k]=s.getPropertyValue('--'+k).trim();
+}
+function quota(){ let q=3; for(const [m,v] of QUOTA) if(mass>=m && (m>0?mass>0:true)) q=v; return q; }
+function stageName(){ let st='Spore'; for(const [m,s] of STAGES) if(mass>=m && mass>0) st=s; return mass>=ADULT ? 'Adulte : taille atteinte' : st; }
+
+function reset(){
+  mass=0; ideas=0; t=0; tips=[];
+  home = {x:.08*W, y:.5*H};
+  foods = SOURCES.map(s => ({...s, px:s.x*W, py:s.y*H, found:false, dead:false, claimed:false, earned:0, flow:0, visible:!s.unlock}));
+  renderList();
+}
+
+function newTip(){
+  const fed = tips.filter(p=>p.state==='fed');
+  let x=home.x, y=home.y;
+  if(fed.length && Math.random()<.75){ const p=fed[(Math.random()*fed.length)|0]; const pt=p.path[(Math.random()*p.path.length)|0]; x=pt[0]; y=pt[1]; }
+  const ang = Math.atan2(y-home.y, x-home.x);
+  const dir = (fed.length? ang : 0) + (Math.random()-.5)*2.4;
+  tips.push({path:[[x,y]], dir, len:0, state:'grow', food:null, w:1});
+}
+
+function nearestFood(x,y,R){
+  let best=null, bd=R*R;
+  for(const f of foods){ if(!f.visible||f.found||f.claimed) continue; const d=(f.px-x)**2+(f.py-y)**2; if(d<bd){bd=d;best=f;} }
+  return best;
+}
+
+function step(){
+  t++;
+  for(const f of foods) if(f.unlock && !f.visible && mass>=f.unlock){ f.visible=true; renderList(); }
+  const exploring = tips.filter(p=>p.state==='grow').length;
+  if(exploring < quota() && t%25===0) newTip();
+  for(const p of tips){
+    if(p.state==='grow'){
+      const [x,y]=p.path[p.path.length-1];
+      if(!p.food){ const f=nearestFood(x,y,150); if(f){ p.food=f; f.claimed=true; } }
+      if(p.food){ const want=Math.atan2(p.food.py-y,p.food.px-x); let d=want-p.dir; d=Math.atan2(Math.sin(d),Math.cos(d)); p.dir+=Math.max(-.09,Math.min(.09,d)) + (Math.random()-.5)*.12; }
+      else p.dir += (Math.random()-.5)*.35;
+      let nx=x+Math.cos(p.dir)*1.6, ny=y+Math.sin(p.dir)*1.6;
+      if(nx<8||nx>W-8){ p.dir=Math.PI-p.dir; nx=Math.min(W-8,Math.max(8,nx)); }
+      if(ny<8||ny>H-8){ p.dir=-p.dir; ny=Math.min(H-8,Math.max(8,ny)); }
+      p.len+=1.6;
+      const last=p.path[p.path.length-1]; if(p.path.length===1 || (nx-p.path[p.path.length-2][0])**2+(ny-p.path[p.path.length-2][1])**2>36) p.path.push([nx,ny]); else { last[0]=nx; last[1]=ny; }
+      if(p.food && (p.food.px-nx)**2+(p.food.py-ny)**2<100){
+        p.food.found=true; p.path.push([p.food.px,p.food.py]);
+        if(p.food.v>0){ p.state='fed'; } else { p.food.dead=true; p.state='retract'; }
+      } else if(p.len>(p.food?520:260)){ if(p.food) p.food.claimed=false; p.food=null; p.state='retract'; }
+    } else if(p.state==='retract'){
+      p.w -= .004; if(t%3===0 && p.path.length>1) p.path.pop();
+      if(p.path.length<=1 || p.w<=0) p.gone=true;
+    }
+  }
+  tips = tips.filter(p=>!p.gone);
+  for(const f of foods){
+    const fed = tips.some(p=>p.state==='fed'&&p.food===f);
+    f.flow = fed ? 1 : 0;
+    if(fed){ const g=f.v*1.4*(1+mass/25000); f.earned+=g; mass+=g; }
+  }
+  if(mass>ADULT) mass=ADULT;
+}
+
+function draw(){
+  const dpr=devicePixelRatio||1, cw=cv.clientWidth, ch=cv.clientHeight;
+  if(cv.width!==Math.round(cw*dpr)){ cv.width=Math.round(cw*dpr); cv.height=Math.round(ch*dpr); }
+  ctx.setTransform(dpr*cw/W,0,0,dpr*ch/H,0,0);
+  ctx.fillStyle=col.agar; ctx.fillRect(0,0,W,H);
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  // tubes
+  for(const p of tips){
+    if(p.path.length<2) continue;
+    let w, alpha=1;
+    if(p.state==='fed') w = 4+5*Math.sqrt(p.food.v)*(1+0.4*Math.min(1,mass/ADULT));
+    else if(p.state==='grow') w = 3.2;
+    else { w = 3.2*Math.max(.2,p.w); alpha = Math.max(.15,p.w); }
+    ctx.globalAlpha=alpha*.35; ctx.strokeStyle=col.slime; ctx.lineWidth=w*2.2; strokePath(p.path);
+    ctx.globalAlpha=alpha; ctx.lineWidth=w; strokePath(p.path);
+    if(p.state==='fed' && !reduce){ // flux de cytoplasme
+      ctx.strokeStyle=col['slime-hi']; ctx.lineWidth=w*.45; ctx.setLineDash([10,22]); ctx.lineDashOffset=-t*.8; strokePath(p.path); ctx.setLineDash([]);
+    }
+    if(p.state==='grow'){ const [x,y]=p.path[p.path.length-1]; ctx.globalAlpha=.55; ctx.fillStyle=col['slime-hi']; ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+  }
+  // corps
+  const r = 14 + 34*Math.sqrt(mass/ADULT);
+  ctx.fillStyle=col.slime; ctx.globalAlpha=.35; ctx.beginPath(); ctx.arc(home.x,home.y,r*1.5,0,7); ctx.fill();
+  ctx.globalAlpha=1; ctx.beginPath(); ctx.arc(home.x,home.y,r,0,7); ctx.fill();
+  // sources
+  for(const f of foods){ if(!f.visible) continue; marker(f.px,f.py,f.k, f.dead?'dead':f.found?'fed':'idle'); }
+  marker(home.x,home.y,'A','home');
+}
+function strokePath(path){ ctx.beginPath(); ctx.moveTo(path[0][0],path[0][1]); for(let i=1;i<path.length;i++) ctx.lineTo(path[i][0],path[i][1]); ctx.stroke(); }
+function marker(x,y,k,st){
+  ctx.beginPath(); ctx.arc(x,y,st==='home'?13:12,0,7);
+  ctx.fillStyle = st==='home'?col.ink : st==='fed'?col.slime : st==='dead'?col.agar : col.paper;
+  ctx.strokeStyle = st==='dead'?col.dead:col.ink; ctx.lineWidth=2; ctx.fill(); ctx.stroke();
+  ctx.font='600 15px "IBM Plex Mono", monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle = st==='home'?col.paper : st==='dead'?col.dead : col.ink; ctx.fillText(k,x,y+1);
+}
+
+function fmt(v){ return Math.round(v).toLocaleString('fr-FR')+' €'; }
+function renderList(){
+  const ul=$('foods'); ul.innerHTML='';
+  for(const f of foods){ if(!f.visible) continue;
+    const li=document.createElement('li');
+    li.innerHTML=`<div class="letter">${f.k}</div><div class="fname"><b></b><span class="st">pas encore trouvée</span></div><div class="earn">—</div>`;
+    li.querySelector('b').textContent=f.name; ul.appendChild(li); f.li=li; }
+}
+function updateUI(){
+  $('mass').textContent=fmt(mass); $('fill').style.width=(100*mass/ADULT)+'%';
+  $('stage').textContent=stageName();
+  $('arms').textContent=foods.filter(f=>f.flow>0).length;
+  $('agents').textContent=tips.filter(p=>p.state==='grow').length+' / '+quota();
+  for(const f of foods){ if(!f.li) continue;
+    f.li.classList.toggle('fed', f.flow>0); f.li.classList.toggle('dead', f.dead);
+    f.li.querySelector('.st').textContent = f.dead?'impasse : bras rétracté' : f.flow>0?'nourrit le blob' : f.claimed?'un bras s’en approche':'pas encore trouvée';
+    f.li.querySelector('.earn').textContent = f.dead?'0 €' : f.earned>0?fmt(f.earned):'—';
+  }
+}
+function ticks(){
+  const bar=$('bar');
+  [[7000,'P2'],[120000,'P4'],[ADULT,'adulte']].forEach(([v,l])=>{ const d=document.createElement('div'); d.className='tick'; d.style.left= v===ADULT?'calc(100% - 2px)':`calc(${100*v/ADULT}% - 1px)`; d.innerHTML=`<span>${l}</span>`; bar.appendChild(d); });
+}
+
+let frame=0;
+function loop(){
+  if(frame++%60===0) readColors();
+  if(!paused && mass<ADULT) for(let k=0;k<speed;k++) step();
+  draw(); if(frame%6===0) updateUI();
+  requestAnimationFrame(loop);
+}
+cv.addEventListener('click', ev=>{
+  const r=cv.getBoundingClientRect(); ideas++;
+  const v = Math.random()<.3 ? 0 : +(0.3+Math.random()*1.5).toFixed(2);
+  foods.push({k:'?', name:`Nouvelle idée ${ideas}`, px:(ev.clientX-r.left)/r.width*W, py:(ev.clientY-r.top)/r.height*H, v, found:false, dead:false, claimed:false, earned:0, flow:0, visible:true});
+  renderList();
+});
+$('btnReplay').onclick=reset;
+$('btnPause').onclick=e=>{ paused=!paused; e.target.textContent=paused?'Reprendre':'Pause'; };
+$('speed').oninput=e=>speed=+e.target.value;
+readColors(); ticks(); reset();
+for(let k=0;k<200;k++) step();
+requestAnimationFrame(loop);
+})();
+</script>
