@@ -29,6 +29,20 @@ Le blob ne vise pas B d'un coup. Il avance de source de nourriture en source de 
 - **Campagne en cours** : [campagnes/noel-2026.md](./campagnes/noel-2026.md).
 - **Relevé automatique** : chaque lundi matin (tâche planifiée), rapport dans `memoire/releve-AAAA-MM-JJ.md`.
 
+## Fonctions ajoutées le 29/11 (apports des vidéos d'Aywen)
+
+Détail et sources : [memoire/apports-videos-2026-11-29.md](./memoire/apports-videos-2026-11-29.md).
+
+- **Pseudopodes** : 4 stratégies de contenu en concurrence (Qualité, Famille, Tendance, Contre-courant), chacune avec son `utm_content`. 25 % chacune au départ, jugées après 4 semaines minimum.
+- **Seuils gravés** : un seuil d'élagage fixé avant un test ne bouge jamais pendant ce test. On le corrige seulement pour le test suivant.
+- **Décision écrite** : chaque décision est notée avec sa raison dans `memoire/` et relue avant d'en prendre une nouvelle.
+- **Étalonnage** : mesurer le niveau de base avant chaque campagne.
+- **Filtre anti-hype** : tendance ou outil viral testé en petit avant d'y investir de l'effort.
+- **Veille en salle blanche** : observer ce qui marche ailleurs, noter l'idée, créer notre version. Jamais de copie.
+- **Dates calculées par code** et **coût suivi** à chaque relevé.
+- **Chaque relevé finit par au moins une action proposée.**
+- Projet : **tableau de bord unique** (Shopify + Metricool + tendances + coûts) interrogeable en français.
+
 ## Ordre de grandeur (sweat à 69,90 €)
 
 - Marge par sweat avant pub : environ **26 à 33 €** (prix Printful 34,37 à 42 €, moins ~2,30 € de frais de paiement). À confirmer avec le régime de TVA.
