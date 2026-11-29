@@ -2,14 +2,45 @@
 
 Un système inspiré du Physarum polycephalum pour faire vivre 1par1.fr sur le net : il explore, sent ce qui nourrit (les ventes), renforce ce qui circule, élague les impasses et garde une mémoire de ce qu'il a appris.
 
-Visualisation de référence : [labyrinthe.html](./labyrinthe.html) (le blob trouve le plus court chemin entre A et B).
+Visualisations : [labyrinthe.html](./labyrinthe.html) (le blob trouve le plus court chemin entre deux sources) et [croissance.html](./croissance.html) (le blob grandit de source en source vers sa taille adulte).
 
-## A et B
+## Le modèle de croissance (validé le 29/11)
 
-- **A, aujourd'hui (relevé du 25/11/2026)** : boutique prête, 5 sweats en vente, 0 € de CA réel, 213 sessions en 90 jours (presque toutes en accès direct), 3 réseaux reliés à Metricool (Instagram, TikTok, YouTube). Détail : [memoire/releve-2026-11-25.md](./memoire/releve-2026-11-25.md).
-- **B, l'objectif** : 300 000 €. Horizon de travail : fin 2027.
+- **A, le point de départ = la taille du blob aujourd'hui** : 0 € de CA, 0 € de bénéfice (relevé du 25/11 : 5 sweats en vente, 213 sessions en 90 jours presque toutes en accès direct). Détail : [memoire/releve-2026-11-25.md](./memoire/releve-2026-11-25.md).
+- **B, C, D, E… = des sources de nourriture.** Chacune est une façon de faire entrer du CA : un produit, un canal, un public, un partenariat. B n'est pas la fin, c'est le premier repas.
+- **300 000 € = la taille adulte.** Horizon de travail : fin 2027.
 
-Le blob ne vise pas B d'un coup. Il avance de source de nourriture en source de nourriture :
+Règle centrale : **plus le blob trouve de nourriture, plus il grandit ; plus il grandit, plus il peut lancer de bras en parallèle.** Un bras = une source de nourriture testée, avec son propre lien de suivi (`utm_content`) et son seuil d'abandon gravé à l'avance.
+
+Visualisation : [croissance.html](./croissance.html).
+
+### Taille → nombre de bras
+
+Un nouveau bras ne part que si la nourriture déjà trouvée paie son coût (temps ou argent). Avec 0 € de budget, le coût d'un bras est du temps.
+
+| Stade | Taille (CA cumulé) | Palier | Bras actifs en même temps |
+|---|---|---|---|
+| Spore | 0 € | avant P0 | 3 |
+| Jeune plasmode | 1re vente → 10 ventes | P0 → P1 | 4 |
+| Plasmode | 100 ventes (≈ 7 000 €) | P2 | 6 |
+| Grand plasmode | 1 000 € de marge nette / mois | P3 | 8 |
+| Réseau | 25 000 € de CA / mois | P4 | 10 et plus |
+| **Adulte** | **300 000 €** | objectif | — |
+
+### La carte des sources de nourriture (à tester dans cet ordre)
+
+| Source | Ce que c'est | Distance (effort pour l'atteindre) | Statut au 29/11 |
+|---|---|---|---|
+| **B** Sweats brodés via shorts Famille 1 paR 1 | Le produit existant + TikTok, Reels, Shorts | Proche | Bras lancé (campagne Noël) |
+| **C** Cercle proche | WhatsApp, amis, famille, clubs de sport locaux | Très proche | À lancer (lien UTM prêt) |
+| **D** Pinterest cadeaux | Épingles produit, recherche « idée cadeau » | Proche | À lancer (compte à créer) |
+| **E** T-shirts ~35 € | Prix d'entrée plus bas, même univers | Moyen | Prévu |
+| **F** Casquettes et accessoires | Panier complémentaire, atteindre 100 € (livraison offerte) | Moyen | Prévu |
+| **G** Programme numérique « Un pas à la fois » | Vidéo ou BD de Coach Ray et Inès, marge proche de 100 % | Loin | Prévu |
+| **H** Partenariats salles de sport, kinés, clubs | Tenues de club brodées, ventes groupées | Loin | Idée |
+| **I** Clients fidèles (e-mails) | Revente aux premiers clients, nouvelles couleurs | Se débloque après P1 | Idée |
+
+Les paliers servent de repères de taille :
 
 | Palier | Seuil | Ce qu'il prouve |
 |---|---|---|
