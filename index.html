@@ -2716,6 +2716,10 @@ function demoData(silent){
   i5.project.bilan = { deliveredAt:"", results:"", kpis:[], lessons:[], followUps:"" };
   ideas.push(i5);
 
+  /* Signaux de vitalité d'exemple : certaines idées sont nourries, d'autres s'atrophient. */
+  const ago = d => new Date(Date.now() - d*86400000).toISOString();
+  [[["retour",3],["demo",6]], [["travail",2],["travail",9]], [], [], [["travail",1],["demo",4],["retour",10]]]
+    .forEach((sig, k) => { if (ideas[k]) ideas[k].vital = sig.map(x => ({ at:ago(x[1]), type:x[0], note:"exemple", by:ideas[k].author })); });
   ideas.forEach(i => { refreshScoring(i); });
   STATE.ideas = ideas.concat(STATE.ideas);
   logAct("démonstration", "Jeu de données d'exemple chargé (" + ideas.length + " idées)");
