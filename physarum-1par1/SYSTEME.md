@@ -4,6 +4,8 @@ Un système inspiré du Physarum polycephalum pour faire vivre 1par1.fr sur le n
 
 Visualisations : [labyrinthe.html](./labyrinthe.html) (le blob trouve le plus court chemin entre deux sources) et [croissance.html](./croissance.html) (le blob grandit de source en source vers sa taille adulte).
 
+Moteur de décision : [moteur/](./moteur) — transforme le relevé du lundi en décisions couper / garder / doubler (conductance, seuils gravés, part d'effort, nombre de bras). Dernière décision : [memoire/decision-2026-12-06.md](./memoire/decision-2026-12-06.md).
+
 ## Le modèle de croissance (validé le 29/11)
 
 - **A, le point de départ = la taille du blob aujourd'hui** : 0 € de CA, 0 € de bénéfice (relevé du 25/11 : 5 sweats en vente, 213 sessions en 90 jours presque toutes en accès direct). Détail : [memoire/releve-2026-11-25.md](./memoire/releve-2026-11-25.md).
