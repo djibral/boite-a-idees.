@@ -367,6 +367,7 @@ textarea.autosize{min-height:34px}
       <button class="navbtn" data-act="nav" data-nav="list"><span class="ic">☰</span> Toutes les idées <span class="cnt" id="cntList">0</span></button>
       <button class="navbtn" data-act="nav" data-nav="matrix"><span class="ic">◫</span> Matrice impact / effort</button>
       <button class="navbtn" data-act="nav" data-nav="backlog"><span class="ic">❄</span> Backlog &amp; parquées <span class="cnt" id="cntBacklog">0</span></button>
+      <button class="navbtn" data-act="nav" data-nav="vitalite"><span class="ic">◉</span> Vitalité &amp; sprint <span class="cnt" id="cntVital">0</span></button>
       <div class="nav-sec">Pilotage</div>
       <button class="navbtn" data-act="nav" data-nav="tasks"><span class="ic">✓</span> Mes tâches <span class="cnt" id="cntTasks">0</span></button>
       <button class="navbtn" data-act="nav" data-nav="reviews"><span class="ic">⟳</span> Revue du portefeuille</button>
@@ -629,6 +630,7 @@ function defaultState(){
     ],
     ideas:[],
     activity:[],
+    sprint:{ active:false, history:[] },
     seq:0
   };
 }
@@ -701,6 +703,7 @@ function migrate(s){
   s.settings.questions = s.settings.questions || clone(DEFAULT_QUESTIONS);
   s.users = s.users && s.users.length ? s.users : defaultState().users;
   s.ideas = s.ideas || []; s.activity = s.activity || []; s.seq = s.seq || s.ideas.length;
+  s.sprint = s.sprint || { active:false, history:[] };
   STATE = s; /* les fonctions de normalisation lisent STATE.settings : l'état doit être en place avant */
   s.ideas.forEach(i => { normalizeIdea(i); ensureQuestionsUpTo(i); });
   s.meta.schema = APP.schema;
@@ -1060,19 +1063,21 @@ function render(){
   const v = UI.view;
   const root = $("#view");
   if (UI.ideaId && idea(UI.ideaId) && (v === "detail" || v !== "detail")) {
-    if (v === "detail") { root.innerHTML = viewDetail(); afterRenderDetail(); renderSaveBadge(); return; }
+    if (v === "detail") { root.innerHTML = sprintBanner() + viewDetail(); afterRenderDetail(); renderSaveBadge(); return; }
   }
   if (v === "dashboard") root.innerHTML = viewDashboard();
   else if (v === "pipeline") root.innerHTML = viewPipeline();
   else if (v === "list") root.innerHTML = viewList();
   else if (v === "matrix") root.innerHTML = viewMatrix();
   else if (v === "backlog") root.innerHTML = viewBacklog();
+  else if (v === "vitalite") root.innerHTML = viewVitality();
   else if (v === "tasks") root.innerHTML = viewTasks();
   else if (v === "reviews") root.innerHTML = viewReviews();
   else if (v === "settings") root.innerHTML = viewSettings();
   else if (v === "help") root.innerHTML = viewHelp();
   else if (v === "detail") { root.innerHTML = emptyBox("Idée introuvable.", "⚠"); }
   else root.innerHTML = viewDashboard();
+  if (v !== "vitalite") root.insertAdjacentHTML("afterbegin", sprintBanner());
   renderSaveBadge();
 }
 function renderNav(){
@@ -1083,6 +1088,7 @@ function renderNav(){
   set("#cntList", s.list.length);
   set("#cntBacklog", s.parked.length + s.dormant.length);
   set("#cntTasks", s.tasksMine);
+  set("#cntVital", sprintOn() ? "◎ " + Math.max(0, sprintDaysLeft()) + " j" : retractable().length);
   const bs = $("#brandSub");
   if (bs) bs.textContent = settings().customTitle || "de l'idée à la réalisation";
 }
@@ -1108,6 +1114,222 @@ function renderSaveBadge(){
   }
   el.innerHTML = '<div class="tiny ' + cls + '">' + esc(txt) + (SAVE_INFO.lastSave ? '<br>Dernière écriture : ' + esc(fmtRel(SAVE_INFO.lastSave)) : '') + '</div>' +
     '<div class="tiny muted" style="margin-top:6px">v' + APP.version + ' · ' + STATE.ideas.length + ' idées</div>';
+}
+
+/* ============================================================================
+   PHYSARUM — vitalité des idées et mode sprint
+   Chaque idée est un « tube ». Les signaux réels la nourrissent, et tout s'atrophie
+   avec le temps (demi-vie réglable) : ce qu'on ne nourrit plus se rétracte de lui-même.
+   Le sprint garde une seule idée active ; les nouvelles idées sont mises de côté jusqu'à la fin.
+   ============================================================================ */
+const VITAL_SIGNALS = {
+  capture: { label:"Capture de l'idée",                     pts:5,  auto:true },
+  trace:   { label:"Travail tracé dans la fiche",            pts:1,  auto:true },
+  travail: { label:"1 h de travail réel dessus",             pts:3,  icon:"⏱" },
+  demo:    { label:"Démo / prototype montré à quelqu'un",   pts:8,  icon:"▶" },
+  retour:  { label:"Retour d'un client ou intérêt concret",  pts:12, icon:"✉" },
+  argent:  { label:"Argent encaissé ou promis",              pts:25, icon:"€" },
+  sprint:  { label:"Sprint terminé sur cette idée",          pts:10, icon:"◎" }
+};
+const VITAL_LEVELS = [
+  { min:60, id:"vigoureuse", label:"Vigoureuse",   cls:"b-ok",    color:"#34c48d" },
+  { min:25, id:"vivante",    label:"Vivante",      cls:"b-info",  color:"#4cc9f0" },
+  { min:8,  id:"atrophie",   label:"S'atrophie",   cls:"b-warn",  color:"#f2b544" },
+  { min:0,  id:"retractee",  label:"Rétractée",    cls:"b-bad",   color:"#ff6b6b" }
+];
+function vitalHalfLife(){ return Number(settings().vitalHalfLife) || 14; }
+function vitalSignals(i){
+  /* Signaux automatiques (capture + traces de l'historique) + signaux saisis à la main. */
+  const out = [{ at:i.createdAt, type:"capture" }];
+  (i.history||[]).forEach(h => { if (h.type !== "création" && h.type !== "vitalité") out.push({ at:h.at, type:"trace" }); });
+  (i.vital||[]).forEach(s => out.push(s));
+  return out;
+}
+function vitality(i, atMs){
+  const now = atMs || Date.now(), lambda = Math.LN2 / vitalHalfLife();
+  let raw = 0;
+  vitalSignals(i).forEach(s => {
+    const age = Math.max(0, (now - new Date(s.at).getTime()) / 86400000);
+    raw += ((VITAL_SIGNALS[s.type]||{}).pts || 0) * Math.exp(-lambda * age);
+  });
+  return Math.round(100 * (1 - Math.exp(-raw / 20)));
+}
+function vitalTrend(i){ return vitality(i) - vitality(i, Date.now() - 7 * 86400000); }
+function vitalLevel(v){ return VITAL_LEVELS.find(l => v >= l.min) || VITAL_LEVELS[VITAL_LEVELS.length-1]; }
+function vitalBadge(i){
+  const v = vitality(i), l = vitalLevel(v), t = vitalTrend(i);
+  return '<span class="badge ' + l.cls + '" title="Vitalité Physarum : ' + v + '/100 (' + (t >= 0 ? "+" : "") + t + ' en 7 j)">◉ ' + v + ' · ' + l.label + '</span>';
+}
+function vitalBar(v){
+  const l = vitalLevel(v);
+  return '<span class="bar-track" style="display:inline-block;width:110px;vertical-align:middle"><i style="width:' + v + '%;background:' + l.color + '"></i></span> <b>' + v + '</b>';
+}
+function feedIdea(i, type, note){
+  i.vital = i.vital || [];
+  i.vital.push({ at:nowISO(), type, note:note||"", by:(currentUser()||{}).id });
+  addHistory(i, "vitalité", "Nourrie : " + VITAL_SIGNALS[type].label + (note ? " — " + note : "") + " (+" + VITAL_SIGNALS[type].pts + ")");
+  touch(i); persist();
+}
+function retractable(){ return ideas().filter(i => i.status === "active" && !isSprintIdea(i) && vitality(i) < 8); }
+
+/* --- Sprint --- */
+function sprint(){ return STATE.sprint || (STATE.sprint = { active:false, history:[] }); }
+function sprintOn(){ const s = sprint(); return !!(s.active && s.ideaId); }
+function isSprintIdea(i){ return sprintOn() && sprint().ideaId === i.id; }
+function sprintDaysLeft(){ return Math.ceil((new Date(sprint().endsAt + "T23:59:59").getTime() - Date.now()) / 86400000); }
+function sprintOver(){ return sprintOn() && today() > sprint().endsAt; }
+function sprintParked(){ return ideas().filter(i => i.status === "parkee" && i.park.sprint === sprint().id); }
+function sprintCandidates(){
+  /* Choix du prochain sprint : moitié score pondéré (ce que l'idée vaut), moitié vitalité (ce qui circule déjà). */
+  return sortBy(ideas().filter(i => i.status === "active" || i.status === "parkee")
+    .map(i => ({ i, v:vitality(i), s:i.scoring.score||0, c:Math.round(0.5 * (i.scoring.score||0) + 0.5 * vitality(i)) })), x => x.c, -1);
+}
+function sprintBanner(){
+  if (!sprintOn()) return "";
+  const s = sprint(), i = idea(s.ideaId);
+  if (!i) return "";
+  const left = sprintDaysLeft(), total = s.days || 7, done = clamp(total - left, 0, total);
+  const over = sprintOver();
+  return '<div class="card" style="margin-bottom:14px;border-left:3px solid ' + (over ? "var(--warn)" : "var(--accent)") + '"><div class="card-body" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">' +
+    '<div style="flex:1;min-width:260px"><div class="sec-title">◎ Sprint en cours : ' + esc(i.title) + '</div>' +
+    '<div class="small muted">' + (s.objective ? "Objectif : " + esc(s.objective) + " · " : "") +
+      (over ? '<b style="color:var(--warn)">terminé le ' + fmtShort(s.endsAt) + ' : faites le bilan</b>' : 'jour ' + (done + 1) + ' / ' + total + ' · fin le ' + fmtShort(s.endsAt)) +
+      ' · ' + sprintParked().length + ' idée(s) mise(s) de côté</div>' +
+    '<div class="progress mt8"><i style="width:' + Math.round(done / total * 100) + '%"></i></div></div>' +
+    '<div class="toolbar"><button class="btn sm" data-act="open" data-id="' + i.id + '">Ouvrir l\'idée</button>' +
+      '<button class="btn sm" data-act="feed" data-id="' + i.id + '">＋ Nourrir</button>' +
+      '<button class="btn sm ' + (over ? "primary" : "ghost") + '" data-act="sprint-end">Bilan / terminer</button></div>' +
+  '</div></div>';
+}
+function openFeed(i){
+  modal({
+    title: "Nourrir l'idée",
+    sub: esc(i.code + " — " + i.title),
+    body: '<div class="hint mb8">Seuls les signaux réels comptent. Une idée qu\'on ne nourrit pas perd la moitié de sa vitalité tous les ' + vitalHalfLife() + ' jours.</div>' +
+      '<div class="field"><label class="f req">Ce qui s\'est passé</label><select class="input" id="fdType">' +
+        Object.keys(VITAL_SIGNALS).filter(k => !VITAL_SIGNALS[k].auto && k !== "sprint").map(k => '<option value="' + k + '">' + VITAL_SIGNALS[k].icon + " " + esc(VITAL_SIGNALS[k].label) + " (+" + VITAL_SIGNALS[k].pts + ")</option>").join("") + '</select></div>' +
+      '<div class="field"><label class="f">Précision (facultatif)</label><input class="input" id="fdNote" placeholder="Ex. : démo envoyée au boulanger de la rue Pasteur"></div>' +
+      '<div class="small">Vitalité actuelle : ' + vitalBar(vitality(i)) + '</div>',
+    foot: '<button class="btn" data-act="close-modal">Annuler</button><button class="btn primary" data-act="feed-confirm" data-id="' + i.id + '">＋ Nourrir</button>'
+  });
+}
+function openSprintStart(preId){
+  const c = sprintCandidates();
+  if (!c.length){ toast("Aucune idée active ou parquée : capturez-en une d'abord.", "warn"); return; }
+  modal({
+    title: "Lancer un sprint",
+    sub: "une seule idée active, le reste attend",
+    body: '<div class="hint mb8">Pendant le sprint, toute nouvelle idée est notée puis mise de côté jusqu\'à la fin. Elle n\'est pas refusée : elle attend.</div>' +
+      '<div class="field"><label class="f req">Idée du sprint</label><select class="input" id="spIdea">' +
+        c.map(x => '<option value="' + x.i.id + '"' + (x.i.id === preId ? " selected" : "") + '>' + esc(x.i.title) + ' — indice ' + x.c + ' (score ' + x.s + ', vitalité ' + x.v + ')</option>').join("") + '</select></div>' +
+      '<div class="field"><label class="f req">Objectif mesurable à la fin du sprint</label><input class="input" id="spObj" placeholder="Ex. : 3 démos envoyées, 1 réponse client"></div>' +
+      '<div class="field"><label class="f">Durée (jours)</label><input class="input" id="spDays" type="number" min="3" max="30" value="7"></div>',
+    foot: '<button class="btn" data-act="close-modal">Annuler</button><button class="btn primary" data-act="sprint-start-confirm">◎ Lancer le sprint</button>'
+  });
+}
+function openSprintEnd(){
+  const s = sprint(), i = idea(s.ideaId);
+  modal({
+    title: "Bilan du sprint",
+    sub: esc(i ? i.title : ""),
+    body: '<div class="small mb8">Objectif : <b>' + esc(s.objective || "—") + '</b> · du ' + fmtShort(s.startedAt) + ' au ' + fmtShort(s.endsAt) + '</div>' +
+      '<div class="field"><label class="f req">Résultat</label><select class="input" id="seRes">' +
+        [["atteint","Objectif atteint : on renforce (sprint suivant sur la même idée possible)"],["partiel","Partiel : on garde, à reprendre plus tard"],["rate","Pas atteint : on rétracte (idée parquée, leçon notée)"]]
+          .map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join("") + '</select></div>' +
+      '<div class="field"><label class="f req">Leçon (ce que le sprint a appris)</label><textarea class="input" id="seLesson" rows="3"></textarea></div>' +
+      '<div class="hint">Les ' + sprintParked().length + ' idée(s) mise(s) de côté pendant le sprint passeront en « à réexaminer aujourd\'hui ».</div>',
+    foot: '<button class="btn" data-act="close-modal">Annuler</button><button class="btn primary" data-act="sprint-end-confirm">Enregistrer le bilan</button>'
+  });
+}
+function sprintAction(act){
+  const s = sprint();
+  if (act === "sprint-start-confirm"){
+    const i = idea(($("#spIdea")||{}).value), obj = (($("#spObj")||{}).value || "").trim();
+    const days = clamp(parseInt(($("#spDays")||{}).value, 10) || 7, 3, 30);
+    if (!i || obj.length < 4){ toast("Choisissez une idée et écrivez un objectif mesurable.", "warn"); return; }
+    if (i.status === "parkee"){ i.status = "active"; i.park = { reason:"", reviewAt:"", conditions:"", by:null, at:null }; }
+    Object.assign(s, { active:true, id:uid("spr"), ideaId:i.id, objective:obj, days, startedAt:today(), endsAt:addDays(today(), days - 1) });
+    addHistory(i, "sprint", "Sprint de " + days + " jours lancé : " + obj);
+    logAct("sprint", "Sprint lancé sur " + i.code + " jusqu'au " + fmtShort(s.endsAt), i.id);
+    closeModal(); persist(); toast("Sprint lancé jusqu'au " + fmtShort(s.endsAt) + ".", "ok"); render(); return;
+  }
+  if (act === "sprint-end-confirm"){
+    const res = ($("#seRes")||{}).value, lesson = (($("#seLesson")||{}).value || "").trim();
+    if (lesson.length < 4){ toast("Notez la leçon du sprint : c'est la mémoire du blob.", "warn"); return; }
+    const i = idea(s.ideaId);
+    if (i){
+      if (res === "atteint") feedIdea(i, "sprint", lesson);
+      addHistory(i, "sprint", "Bilan du sprint (" + res + ") : " + lesson);
+      if (res === "rate"){
+        i.status = "parkee";
+        i.park = { reason:"Sprint non concluant — " + lesson, reviewAt:addDays(today(), 60), conditions:"", by:(currentUser()||{}).id, at:nowISO() };
+      }
+    }
+    sprintParked().forEach(p => { p.park.reviewAt = today(); });
+    s.history = s.history || [];
+    s.history.unshift({ id:s.id, ideaId:s.ideaId, title:i ? i.title : "", objective:s.objective, startedAt:s.startedAt, endsAt:s.endsAt, closedAt:today(), result:res, lesson });
+    s.active = false; s.ideaId = null;
+    logAct("sprint", "Sprint clôturé (" + res + ") : " + lesson, i ? i.id : null);
+    closeModal(); persist(); toast("Sprint clôturé. Les idées mises de côté sont à réexaminer.", "ok"); render(); return;
+  }
+}
+/* Pendant un sprint, une idée capturée est notée puis mise de côté jusqu'à la fin du sprint. */
+function sprintPark(i){
+  if (!sprintOn()) return false;
+  i.status = "parkee";
+  i.park = { reason:"Mise de côté pendant le sprint", reviewAt:addDays(sprint().endsAt, 1), conditions:"", by:(currentUser()||{}).id, at:nowISO(), sprint:sprint().id };
+  addHistory(i, "statut", "Notée pendant le sprint, mise de côté jusqu'au " + fmtShort(sprint().endsAt));
+  persist();
+  return true;
+}
+
+function viewVitality(){
+  const act = sortBy(ideas().filter(i => i.status === "active"), i => vitality(i), -1);
+  const cand = sprintCandidates().slice(0, 5);
+  const retr = retractable();
+  const hist = (sprint().history || []).slice(0, 8);
+  return '' +
+  '<div class="page-head"><div><h1 class="page-title">Vitalité &amp; sprint</h1>' +
+    '<div class="page-sub">Méthode Physarum : ce qu\'on nourrit grandit, ce qu\'on oublie se rétracte (demi-vie ' + vitalHalfLife() + ' j) · une seule idée en sprint</div></div>' +
+    '<div class="spacer"></div><div class="toolbar">' +
+    (sprintOn() ? '<button class="btn" data-act="sprint-end">Bilan / terminer le sprint</button>' : '<button class="btn primary" data-act="sprint-start">◎ Lancer un sprint</button>') +
+    '</div></div>' +
+
+  '<div class="split" style="margin-bottom:16px">' +
+    '<div class="card"><div class="card-head"><div class="card-title">Candidates pour le prochain sprint</div><div class="spacer"></div>' +
+      '<span class="tiny muted">indice = ½ score + ½ vitalité</span></div><div class="card-body" style="padding:0">' +
+      (cand.length ? '<table class="table"><thead><tr><th>Idée</th><th>Score</th><th>Vitalité</th><th>Indice</th><th></th></tr></thead><tbody>' +
+        cand.map(x => '<tr data-act="open" data-id="' + x.i.id + '"><td><div class="t-title">' + esc(x.i.title) + '</div><div class="tiny muted">' + esc(x.i.code) + (x.i.status === "parkee" ? " · parquée" : "") + '</div></td>' +
+          '<td>' + x.s + '</td><td>' + vitalBar(x.v) + '</td><td><b>' + x.c + '</b></td>' +
+          '<td>' + (sprintOn() ? '' : '<button class="btn sm" data-act="sprint-start" data-id="' + x.i.id + '">◎ Sprint</button>') + '</td></tr>').join("") +
+        '</tbody></table>' : emptyBox("Aucune idée pour l'instant.", "✎")) +
+      '<div class="hint" style="padding:10px 14px">Un score à 0 veut dire « pas encore évalué » : notez les critères dans l\'onglet Évaluation pour un classement juste.</div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-head"><div class="card-title">Tubes à rétracter (' + retr.length + ')</div><div class="spacer"></div>' +
+      (retr.length && can("park") ? '<button class="btn sm" data-act="retract-all">❄ Tout ranger dans le backlog</button>' : '') + '</div><div class="card-body">' +
+      (retr.length ? retr.map(i => '<div class="alert low" data-act="open" data-id="' + i.id + '"><span class="ai">◌</span><span style="flex:1">' + esc(i.code + " — " + i.title) +
+        '</span><span class="tiny muted nowrap">vitalité ' + vitality(i) + '</span></div>').join("") :
+        emptyBox("Aucune idée active n'est rétractée : tout ce qui est actif circule encore.", "✔")) +
+    '</div></div>' +
+  '</div>' +
+
+  '<div class="card" style="margin-bottom:16px"><div class="card-head"><div class="card-title">Toutes les idées actives, par vitalité</div></div><div class="card-body" style="padding:0">' +
+    (act.length ? '<table class="table"><thead><tr><th>Idée</th><th>Vitalité</th><th>7 jours</th><th>État</th><th>Derniers signaux</th><th></th></tr></thead><tbody>' +
+      act.map(i => { const v = vitality(i), t = vitalTrend(i), l = vitalLevel(v);
+        const last = (i.vital||[]).slice(-2).reverse().map(s => (VITAL_SIGNALS[s.type]||{}).icon + " " + fmtShort(s.at)).join(" · ");
+        return '<tr data-act="open" data-id="' + i.id + '"><td><div class="t-title">' + (isSprintIdea(i) ? "◎ " : "") + esc(i.title) + '</div><div class="tiny muted">' + esc(i.code) + '</div></td>' +
+          '<td>' + vitalBar(v) + '</td><td class="' + (t > 0 ? "" : "muted") + '">' + (t > 0 ? "▲ +" + t : t < 0 ? "▼ " + t : "=") + '</td>' +
+          '<td><span class="badge ' + l.cls + '">' + l.label + '</span></td><td class="tiny muted">' + (last || "—") + '</td>' +
+          '<td><button class="btn sm" data-act="feed" data-id="' + i.id + '">＋ Nourrir</button></td></tr>'; }).join("") +
+      '</tbody></table>' : emptyBox("Aucune idée active.", "◉")) +
+  '</div></div>' +
+
+  '<div class="card"><div class="card-head"><div class="card-title">Mémoire des sprints</div></div><div class="card-body">' +
+    (hist.length ? hist.map(h => '<div class="li-item"><div class="li-body"><div class="li-title">' + esc(h.title) + ' <span class="badge ' +
+      (h.result === "atteint" ? "b-ok" : h.result === "partiel" ? "b-warn" : "b-bad") + '">' + esc(h.result) + '</span></div>' +
+      '<div class="li-sub">' + fmtShort(h.startedAt) + ' → ' + fmtShort(h.closedAt) + ' · objectif : ' + esc(h.objective) + '<br>Leçon : ' + esc(h.lesson) + '</div></div></div>').join("") :
+      emptyBox("Aucun sprint terminé. Le premier bilan apparaîtra ici.", "◎")) +
+  '</div></div>';
 }
 
 /* ---------------------------- 10.1 Tableau de bord ---------------------------- */
@@ -1212,6 +1434,8 @@ function buildAlerts(s){
     if (p === 100 && i.stage !== "realisation") a.push({ level:"low", icon:"◈", txt:i.code + " — avancement à 100 %, prêt pour la revue / clôture", id:i.id, action:"Ouvrir" });
   });
   s.parked.filter(i => i.park.reviewAt && i.park.reviewAt <= today()).forEach(i => a.push({ level:"med", icon:"↻", txt:i.code + " — parquée, date de réexamen atteinte (" + fmtShort(i.park.reviewAt) + ")", id:i.id, action:"Réexaminer" }));
+  if (sprintOver()) a.unshift({ level:"high", icon:"◎", txt:"Le sprint est terminé depuis le " + fmtShort(sprint().endsAt) + " : faites le bilan avant de lancer autre chose", id:sprint().ideaId, action:"Ouvrir" });
+  retractable().slice(0,4).forEach(i => a.push({ level:"low", icon:"◌", txt:i.code + " — « " + i.title + " » s'est rétractée (vitalité " + vitality(i) + ") : la nourrir ou la ranger", id:i.id, action:"Décider" }));
   return a.slice(0,14);
 }
 function alertHtml(a){
@@ -1710,7 +1934,8 @@ function viewDetail(){
     '<button class="btn ghost sm" data-act="nav" data-nav="list">← Retour</button>' +
     '<span class="mono tiny muted">' + esc(i.code) + '</span>' + stageBadge(i.stage) + statusBadge(i) +
     '<div class="spacer"></div><div class="toolbar">' +
-      '<span class="tiny muted">Rang #' + (r.rank||"—") + '/' + r.total + '</span>' + scorePill(i) +
+      '<span class="tiny muted">Rang #' + (r.rank||"—") + '/' + r.total + '</span>' + scorePill(i) + vitalBadge(i) +
+      '<button class="btn sm" data-act="feed" data-id="' + i.id + '" title="Noter un signal réel qui nourrit cette idée">＋ Nourrir</button>' +
       (q ? '<span class="badge ' + q.cls + '">' + q.label + '</span>' : '') +
       '<button class="btn sm ghost" data-act="fav" data-id="' + i.id + '" title="Suivre cette idée">' + (i.favorite ? "★" : "☆") + '</button>' +
       '<button class="btn sm" data-act="print" data-id="' + i.id + '">⎙ Fiche PDF</button>' +
@@ -2666,6 +2891,10 @@ function saveQuickCapture(){
     auto: { suggestion: s, runAt: nowISO() }
   });
   closeModal();
+  if (sprintPark(i)){
+    toast("Idée " + i.code + " notée et mise de côté jusqu'à la fin du sprint (" + fmtShort(sprint().endsAt) + ").", "ok");
+    render(); return;
+  }
   UI.view = "detail"; UI.ideaId = i.id; UI.tab = "synthese";
   toast("Idée " + i.code + " créée et rangée dans « Capture ».", "ok");
   render();
@@ -2859,6 +3088,24 @@ function handleClick(el){
       persist(); closeModal(); UI.tab = "validation"; toast("Dossier rouvert.", "ok"); render(); break;
     }
     case "park": if (i) openPark(i); break;
+    case "feed": if (i && guard("edit")) openFeed(i); break;
+    case "feed-confirm": {
+      if (!i) break;
+      feedIdea(i, ($("#fdType")||{}).value || "travail", (($("#fdNote")||{}).value || "").trim());
+      closeModal(); toast("Idée nourrie : vitalité " + vitality(i) + "/100.", "ok"); render(); break;
+    }
+    case "sprint-start": if (guard("advance")) { if (sprintOn()) toast("Un sprint est déjà en cours : faites d'abord son bilan.", "warn"); else openSprintStart(id); } break;
+    case "sprint-end": if (sprintOn()) openSprintEnd(); break;
+    case "sprint-start-confirm": case "sprint-end-confirm": sprintAction(act); break;
+    case "retract-all": {
+      if (!guard("park")) break;
+      const list = retractable();
+      if (!askTwice("Ranger " + list.length + " idée(s) rétractée(s) dans le backlog ?")) break;
+      list.forEach(x => { x.status = "parkee"; x.park = { reason:"Rétractée : vitalité " + vitality(x) + "/100, plus nourrie", reviewAt:addDays(today(), 60), conditions:"La nourrir (travail, démo, retour client) pour la réactiver", by:(currentUser()||{}).id, at:nowISO() };
+        addHistory(x, "statut", "Rangée dans le backlog : tube rétracté (vitalité trop basse)."); });
+      logAct("statut", list.length + " idée(s) rétractée(s) rangée(s) dans le backlog", null);
+      persist(); toast(list.length + " idée(s) rangée(s) dans le backlog, réexamen dans 60 jours.", "ok"); render(); break;
+    }
     case "park-confirm": {
       if (!i) break;
       i.park = { reason:($("#pkReason")||{}).value + (($("#pkNote")||{}).value ? " — " + $("#pkNote").value : ""),
