@@ -2,7 +2,7 @@
 
 Un système inspiré du Physarum polycephalum pour faire vivre 1par1.fr sur le net : il explore, sent ce qui nourrit (les ventes), renforce ce qui circule, élague les impasses et garde une mémoire de ce qu'il a appris.
 
-Visualisations : [labyrinthe.html](./labyrinthe.html) (le blob trouve le plus court chemin entre deux sources) et [croissance.html](./croissance.html) (le blob grandit de source en source vers sa taille adulte).
+Visualisations : [labyrinthe.html](./labyrinthe.html) (le blob trouve le plus court chemin entre deux sources), [croissance.html](./croissance.html) (le blob grandit de source en source vers sa taille adulte) et [motifs.html](./motifs.html) (atelier de motifs génératifs pour les produits : une graine = une pièce unique, export PNG).
 
 Moteur de décision : [moteur/](./moteur) — transforme le relevé du lundi en décisions couper / garder / doubler (conductance, seuils gravés, part d'effort, nombre de bras). Dernière décision : [memoire/decision-2026-12-06.md](./memoire/decision-2026-12-06.md).
 
