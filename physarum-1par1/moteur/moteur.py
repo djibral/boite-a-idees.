@@ -30,18 +30,24 @@ ICI = Path(__file__).resolve().parent
 MEMOIRE = ICI.parent / "memoire"
 
 # Valeur nutritive de chaque signal (ordre de SYSTEME.md : la vente nourrit le plus,
-# la vue seule ne nourrit pas).
+# la vue seule ne nourrit pas). Boutique fermée (pré-ouverture) : la nourriture qui
+# compte est l'inscrit à la liste d'attente, un acheteur probable du Jour J.
 NOURRITURE = {
     "ventes": 100.0,
+    "inscrits": 50.0,
     "caisses": 30.0,
     "paniers": 20.0,
     "clics": 5.0,
+    "abonnes": 3.0,
     "partages": 2.0,
     "commentaires": 1.0,
     "vues": 0.0,
 }
 COLONNES = ["publications", "vues", "clics", "partages", "commentaires",
-            "paniers", "caisses", "ventes", "ca", "marge"]
+            "paniers", "caisses", "ventes", "ca", "marge", "inscrits", "abonnes"]
+
+OBJECTIF_ADULTE = 300000.0
+PRIX_SWEAT = 69.90
 
 # Stades du blob : (CA cumulé minimum en €, nom, bras actifs autorisés).
 # Les seuils en ventes de SYSTEME.md sont convertis à 69,90 € le sweat.
@@ -178,7 +184,10 @@ def calculer(config: dict, mesures: list[dict], jour: dt.date) -> dict:
         "stade": nom_stade,
         "bras_max": bras_max,
         "bras_actifs": bras_actifs,
-        "actions": proposer_actions(tubes, bras_actifs, bras_max),
+        "boutique_ouverte": config.get("boutique_ouverte", True),
+        "inscrits": sum(t.cumul["inscrits"] for t in tubes if t.groupe == "source"),
+        "actions": proposer_actions(tubes, bras_actifs, bras_max,
+                                    config.get("boutique_ouverte", True)),
         "prochain_releve": prochain_lundi(jour),
     }
 
@@ -190,13 +199,15 @@ def decider(t: Tube) -> None:
         t.decision = "trop_tot"
         t.raison = f"{t.age} j < {s['age_min_jours']} j : trop tôt pour juger"
     elif c["paniers"] >= s["paniers_renfort"] or c["ventes"] > 0 or (
+            c["inscrits"] >= s.get("inscrits_renfort", 3)) or (
             c["vues"] >= s["vues_min_taux"] and taux_clic >= s["taux_clic_renfort"]):
         t.decision = "doubler"
-        t.raison = (f"{int(c['ventes'])} vente(s), {int(c['paniers'])} panier(s), "
-                    f"taux de clic boutique {taux_clic:.1%}")
-    elif c["publications"] >= s["publications_elagage"] and c["clics"] == 0:
+        t.raison = (f"{int(c['inscrits'])} inscrit(s), {int(c['ventes'])} vente(s), "
+                    f"{int(c['paniers'])} panier(s), taux de clic boutique {taux_clic:.1%}")
+    elif (c["publications"] >= s["publications_elagage"] and c["clics"] == 0
+          and c["inscrits"] == 0):
         t.decision = "reduire" if t.groupe == "pseudopode" else "couper"
-        t.raison = f"0 clic boutique après {int(c['publications'])} publications"
+        t.raison = f"0 clic et 0 inscrit après {int(c['publications'])} publications"
     else:
         t.decision = "garder"
         t.raison = (f"{int(c['clics'])} clic(s), {int(c['publications'])} publication(s) : "
@@ -241,8 +252,12 @@ def repartir(tubes: list[Tube], config: dict) -> None:
             t.part = parts[t.id]
 
 
-def proposer_actions(tubes: list[Tube], bras_actifs: list[str], bras_max: int) -> list[str]:
+def proposer_actions(tubes: list[Tube], bras_actifs: list[str], bras_max: int,
+                     boutique_ouverte: bool = True) -> list[str]:
     actions = []
+    if not boutique_ouverte:
+        actions.append("Boutique fermée : chaque publication renvoie vers la page d'attente "
+                       "1par1.fr ; la nourriture mesurée est l'inscrit (colonne `inscrits`).")
     for t in tubes:
         if t.decision == "doubler":
             actions.append(f"Décliner 3 fois ce qui nourrit dans « {t.nom} ».")
@@ -259,8 +274,8 @@ def proposer_actions(tubes: list[Tube], bras_actifs: list[str], bras_max: int) -
         if a_lancer:
             actions.append(f"Place pour un bras de plus : lancer « {a_lancer[0].nom} » "
                            "avec son lien UTM et son seuil d'abandon écrit à l'avance.")
-    if not any(t.cumul["clics"] for t in tubes):
-        actions.append("Aucun clic boutique tracé : chaque publication doit porter son lien UTM "
+    if not any(t.cumul["clics"] or t.cumul["inscrits"] for t in tubes):
+        actions.append("Aucun clic ni inscrit tracé : chaque publication doit porter son lien UTM "
                        "(sinon le blob est aveugle).")
     if not actions:
         actions.append("Rien à couper ni à doubler : publier le lot prévu et garder 20 % en exploration.")
@@ -279,14 +294,21 @@ def rapport(r: dict) -> str:
            f"**Taille du blob** : {euros(r['ca'])} de CA cumulé, {euros(r['marge'])} de marge, "
            f"{int(r['ventes'])} vente(s) → stade **{r['stade']}**, "
            f"{len(r['bras_actifs'])} bras actif(s) ({', '.join(r['bras_actifs']) or 'aucun'}) "
-           f"sur {r['bras_max']} autorisés.", ""]
+           f"sur {r['bras_max']} autorisés.", "",
+           f"**Vers l'adulte ({euros(OBJECTIF_ADULTE)})** : "
+           f"{r['ca'] / OBJECTIF_ADULTE * 100:.1f} % du chemin".replace(".", ",")
+           + f" ; il faut environ {int(OBJECTIF_ADULTE / PRIX_SWEAT):,} sweats à ".replace(",", " ")
+           + f"{euros(PRIX_SWEAT)}.", ""]
+    if not r.get("boutique_ouverte", True):
+        out += [f"**Pré-ouverture** : boutique fermée, {int(r.get('inscrits', 0))} inscrit(s) "
+                "sur la liste d'attente.", ""]
     groupes = []
     for t in r["tubes"]:
         if t.groupe not in groupes:
             groupes.append(t.groupe)
     for g in groupes:
         out += [f"## {g.capitalize()}s", "",
-                "| Tube | Âge | Nourriture 7 j | Clics / paniers / ventes (cumul) | Conductance | "
+                "| Tube | Âge | Nourriture 7 j | Clics / inscrits / ventes (cumul) | Conductance | "
                 "Décision | Part d'effort | Raison |",
                 "|---|---|---|---|---|---|---|---|"]
         for t in [t for t in r["tubes"] if t.groupe == g]:
@@ -294,7 +316,7 @@ def rapport(r: dict) -> str:
             part = f"{t.part:.0%}" if t.part else "—"
             c = t.cumul
             out.append(f"| {t.nom} (`{t.id}`) | {age} | {nourriture(t.semaine):.0f} | "
-                       f"{int(c['clics'])} / {int(c['paniers'])} / {int(c['ventes'])} | "
+                       f"{int(c['clics'])} / {int(c['inscrits'])} / {int(c['ventes'])} | "
                        f"{t.conductance:.2f} | {DECISIONS[t.decision]} | {part} | {t.raison} |")
         out.append("")
     if r["inconnus"]:

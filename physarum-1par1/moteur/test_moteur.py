@@ -61,6 +61,23 @@ class Decisions(unittest.TestCase):
         self.assertEqual(r["tubes"][0].decision, "a_lancer")
         self.assertEqual(r["tubes"][0].part, 0)
 
+    def test_inscrits_nourrissent_en_pre_ouverture(self):
+        c = config(tube("B-x"))
+        r = moteur.calculer(c, [mesure("2026-11-10", "B-x", publications=6, inscrits=3)], D("2026-11-20"))
+        self.assertEqual(r["tubes"][0].decision, "doubler")
+
+    def test_un_inscrit_empeche_la_coupe(self):
+        c = config(tube("B-x"))
+        r = moteur.calculer(c, [mesure("2026-11-10", "B-x", publications=6, inscrits=1)], D("2026-11-20"))
+        self.assertEqual(r["tubes"][0].decision, "garder")
+
+    def test_boutique_fermee_annoncee(self):
+        c = config(tube("B-x"))
+        c["boutique_ouverte"] = False
+        r = moteur.calculer(c, [], D("2026-11-20"))
+        self.assertIn("Boutique fermée", r["actions"][0])
+        self.assertIn("Pré-ouverture", moteur.rapport(r))
+
 
 class Conductance(unittest.TestCase):
     def test_ce_qui_nourrit_grossit_le_reste_s_atrophie(self):

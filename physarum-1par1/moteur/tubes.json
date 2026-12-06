@@ -1,5 +1,6 @@
 {
   "_lisez_moi": "Seuils gravés : ne jamais les modifier pendant un test en cours, seulement pour le test suivant. Un tube sans date de début est 'à lancer'. Les dates de début des pseudopodes Qualité, Tendance et Contre-courant sont à remplir le jour de leur première publication.",
+  "boutique_ouverte": false,
   "parametres": {
     "alpha": 0.1,
     "gamma": 0.25,
@@ -10,22 +11,75 @@
     "paniers_renfort": 1,
     "taux_clic_renfort": 0.01,
     "vues_min_taux": 200,
-    "publications_elagage": 5
+    "publications_elagage": 5,
+    "inscrits_renfort": 3
   },
   "repartition": {
-    "pseudopode": { "plancher": 0.10, "plafond": 0.40, "jugement_jours": 28 },
-    "source": { "plancher": 0.20, "plafond": 0.60, "jugement_jours": 14 }
+    "pseudopode": {
+      "plancher": 0.1,
+      "plafond": 0.4,
+      "jugement_jours": 28
+    },
+    "source": {
+      "plancher": 0.2,
+      "plafond": 0.6,
+      "jugement_jours": 14
+    }
   },
   "tubes": [
-    { "id": "famille", "nom": "Pseudopode Famille (sketchs 1 paR 1)", "groupe": "pseudopode", "debut": "2026-11-26" },
-    { "id": "qualite", "nom": "Pseudopode Qualité (broderie, matière)", "groupe": "pseudopode", "debut": null },
-    { "id": "tendance", "nom": "Pseudopode Tendance (« Coach Ray teste »)", "groupe": "pseudopode", "debut": null },
-    { "id": "contrecourant", "nom": "Pseudopode Contre-courant (Pinterest, seniors actifs)", "groupe": "pseudopode", "debut": null },
-
-    { "id": "B-tiktok", "nom": "B · TikTok", "groupe": "source", "debut": "2026-11-26" },
-    { "id": "B-instagram", "nom": "B · Instagram (Reels + stories)", "groupe": "source", "debut": "2026-11-26" },
-    { "id": "B-youtube", "nom": "B · YouTube Shorts", "groupe": "source", "debut": "2026-11-26" },
-    { "id": "C-whatsapp", "nom": "C · Cercle proche (WhatsApp, clubs)", "groupe": "source", "debut": null },
-    { "id": "D-pinterest", "nom": "D · Pinterest cadeaux", "groupe": "source", "debut": null }
+    {
+      "id": "famille",
+      "nom": "Pseudopode Famille (sketchs 1 paR 1)",
+      "groupe": "pseudopode",
+      "debut": "2026-11-26"
+    },
+    {
+      "id": "qualite",
+      "nom": "Pseudopode Qualité (broderie, matière)",
+      "groupe": "pseudopode",
+      "debut": null
+    },
+    {
+      "id": "tendance",
+      "nom": "Pseudopode Tendance (« Coach Ray teste »)",
+      "groupe": "pseudopode",
+      "debut": null
+    },
+    {
+      "id": "contrecourant",
+      "nom": "Pseudopode Contre-courant (Pinterest, seniors actifs)",
+      "groupe": "pseudopode",
+      "debut": null
+    },
+    {
+      "id": "B-tiktok",
+      "nom": "B · TikTok",
+      "groupe": "source",
+      "debut": "2026-11-26"
+    },
+    {
+      "id": "B-instagram",
+      "nom": "B · Instagram (Reels + stories)",
+      "groupe": "source",
+      "debut": "2026-11-26"
+    },
+    {
+      "id": "B-youtube",
+      "nom": "B · YouTube Shorts",
+      "groupe": "source",
+      "debut": "2026-11-26"
+    },
+    {
+      "id": "C-whatsapp",
+      "nom": "C · Cercle proche (WhatsApp, clubs)",
+      "groupe": "source",
+      "debut": null
+    },
+    {
+      "id": "D-pinterest",
+      "nom": "D · Pinterest cadeaux",
+      "groupe": "source",
+      "debut": null
+    }
   ]
 }

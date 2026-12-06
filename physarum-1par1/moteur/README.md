@@ -39,10 +39,12 @@ Chaque rapport finit par au moins une action. Les dates sont calculées par le c
 1. Ajouter les chiffres de la semaine dans `mesures.csv`, une ligne par tube et par jour (ou par semaine) :
 
    ```
-   date,tube,publications,vues,clics,partages,commentaires,paniers,caisses,ventes,ca,marge
-   2026-12-07,B-tiktok,3,1450,4,2,5,0,0,0,0,0
-   2026-12-07,famille,3,1450,4,2,5,0,0,0,0,0
+   date,tube,publications,vues,clics,partages,commentaires,paniers,caisses,ventes,ca,marge,inscrits,abonnes
+   2026-12-07,B-tiktok,3,1450,4,2,5,0,0,0,0,0,2,12
+   2026-12-07,famille,3,1450,4,2,5,0,0,0,0,0,2,12
    ```
+
+   **Boutique fermée (pré-ouverture)** : `"boutique_ouverte": false` dans `tubes.json`. La nourriture qui compte est alors `inscrits` (inscriptions à la liste d'attente de 1par1.fr, 50 points chacune) et `abonnes` (nouveaux abonnés, 3 points). 3 inscrits sur un tube = on double. Le jour de l'ouverture, passer `boutique_ouverte` à `true`.
 
    Une vente peut apparaître sur deux lignes (son canal **et** son pseudopode). Le CA, la marge et les ventes du blob sont comptés **sur les sources seulement**.
 
