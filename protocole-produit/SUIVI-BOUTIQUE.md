@@ -17,7 +17,7 @@
 | Sweat à Capuche Unisexe (vert forêt) | [✏️ Modifier](https://admin.shopify.com/store/ky0jpy-3q/products/12500511129864) | Brouillon | [ ] | ❌ | ✅ | ❌ | ✅ 5 img | ❌ | ❌ | — | ❌ **Incomplet** |
 | Sweat Noir « pied fantôme » | [✏️ Modifier](https://admin.shopify.com/store/ky0jpy-3q/products/12314591199496) | Archivé | — | — | — | — | — | — | — | — | Hors vitrine |
 
-Tous les produits : prix gamme **69,90 €** sur les 6 tailles S→3XL ✅ (exception décidée le 09/12/2026 : Sweat Noir 2XL/3XL = 74,90 €, voir PROTOCOLE.md A7), SKU Printful ✅, fournisseur `1.paR'1` ✅, type `Sweat à capuche` ✅.
+Tous les produits : prix gamme **69,90 €** sur les 6 tailles S→3XL ✅, SKU Printful ✅, fournisseur `1.paR'1` ✅, type `Sweat à capuche` ✅.
 
 ## Liens utiles
 - [Tableau de bord Printful](https://www.printful.com/dashboard)
