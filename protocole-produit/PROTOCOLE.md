@@ -67,10 +67,11 @@ Valeurs de référence 1.paR'1 — **les maximums dépendent du modèle : toujou
 - **Validé si :** ≥ 3 mockups, toutes les zones décorées sont visibles sur au moins une image.
 
 ### A7. Prix 🖐️ + 🤖
-- [ ] Coût Printful (produit + broderie par zone + impression + livraison) noté
-- [ ] Prix de vente fixé : **69,90 € pour les sweats** (prix gamme actuel), marge ≥ 40 % du prix HT
+- [ ] Coût Printful (produit + broderie par zone + impression + livraison) noté, **TVA comprise** : en franchise de TVA (décision du 09/12/2026), la TVA payée à Printful n'est pas récupérable → coût réel = coût Printful × 1,2
+- [ ] Prix de vente fixé : **69,90 € pour les sweats** (prix gamme actuel), marge ≥ 40 % du prix de vente (franchise : prix HT = prix affiché)
 - [ ] Même prix sur toutes les tailles (sauf décision : surcoût 2XL/3XL)
-- **Validé si :** 🤖 toutes les variantes ont le prix de la gamme.
+- **Exceptions décidées :** Sweat Noir 2XL et 3XL = **74,90 €** (coût Printful 42 €, décision de D'ji du 09/12/2026). L'audit ne les signale pas comme écart.
+- **Validé si :** 🤖 toutes les variantes ont le prix de la gamme, ou le prix d'une exception décidée ci-dessus.
 
 ### A8. Envoi vers Shopify (« Submit to store ») 🖐️
 - [ ] Synchronisation Printful → Shopify faite, le produit arrive **en Brouillon (Draft)** — ne jamais le publier directement
